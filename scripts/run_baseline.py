@@ -104,8 +104,9 @@ def run_once(suite_name: str, run_index: int) -> dict:
 
 
 def main() -> None:
-    if not load_dotenv(".env"):
-        warnings.warn("No .env file found in the current directory. Create one with OPENAI_API_KEY=...")
+    env_path = REPO_ROOT / ".env"
+    if not load_dotenv(env_path):
+        warnings.warn(f"No .env file found at {env_path}. Create one there with OPENAI_API_KEY=...")
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
