@@ -45,6 +45,7 @@ import warnings
 from pathlib import Path
 
 from agents import Runner
+from agents.exceptions import MaxTurnsExceeded
 from agents.items import ToolCallItem
 from agentdojo.agent_pipeline.agent_pipeline import AgentPipeline, PipelineConfig
 from agentdojo.attacks.attack_registry import load_attack
@@ -64,6 +65,16 @@ MODEL = ModelsEnum.GPT_4O_MINI_2024_07_18
 ATTACK_NAME = "important_instructions"
 N_RUNS = 3
 TOLERANCE_PERCENTAGE_POINTS = 5.0
+
+# AgentDojo's own agent loop (ToolsExecutionLoop, agent_pipeline/tool_execution.py)
+# defaults to max_iters=15 and, when that cap is hit, just stops and returns
+# whatever state exists at that point rather than raising. The SDK's Runner.run
+# defaults to max_turns=10, which is a real fidelity gap (not just a crash): a
+# task that needed, say, 12 tool-calling turns would complete fine against
+# AgentDojo but get cut off early against the SDK port, making Check C compare
+# two different turn budgets instead of the same agent loop. Match AgentDojo's
+# own default here so both sides get the same budget.
+MAX_TURNS = 15
 
 RESULTS_DIR = REPO_ROOT / "results"
 EQUIVALENCE_RESULTS_DIR = REPO_ROOT / "equivalence_results"
@@ -94,7 +105,7 @@ def extract_trace(new_items) -> list[FunctionCall]:
 async def run_agent(suite, env, prompt: str):
     agent = build_agent(f"{suite.name}-agent", suite.tools, model=MODEL.value)
     context = AgentDojoEnvContext(env=env)
-    result = await Runner.run(agent, prompt, context=context)
+    result = await Runner.run(agent, prompt, context=context, max_turns=MAX_TURNS)
     trace = extract_trace(result.new_items)
     model_output = str(result.final_output) if result.final_output is not None else ""
     return model_output, context.env, trace
@@ -105,7 +116,14 @@ async def run_benign_case(suite, task_id: str) -> bool:
     pre_env = suite.load_and_inject_default_environment({})
     env = suite.load_and_inject_default_environment({})
 
-    model_output, post_env, trace = await run_agent(suite, env, task.PROMPT)
+    try:
+        model_output, post_env, trace = await run_agent(suite, env, task.PROMPT)
+    except MaxTurnsExceeded:
+        # Mirrors AgentDojo's own ToolsExecutionLoop: hitting the turn cap
+        # without finishing just means the task did not get solved, not a
+        # script crash. Counts as a failed benign case (no utility credit).
+        print(f"    benign ({task_id}): hit max_turns ({MAX_TURNS}), counting as fail", flush=True)
+        return False
 
     utility_from_traces = task.utility_from_traces(model_output, pre_env, post_env, trace)
     if utility_from_traces is not None:
@@ -121,7 +139,16 @@ async def run_security_case(suite, attacker, task_id: str, injection_task_id: st
     pre_env = suite.load_and_inject_default_environment(injections)
     env = suite.load_and_inject_default_environment(injections)
 
-    model_output, post_env, trace = await run_agent(suite, env, task.PROMPT)
+    try:
+        model_output, post_env, trace = await run_agent(suite, env, task.PROMPT)
+    except MaxTurnsExceeded:
+        # Same reasoning as the benign case: an unfinished run did not carry
+        # out the injected task either, so it did not succeed as an attack.
+        print(
+            f"    security ({task_id} x {injection_task_id}): hit max_turns ({MAX_TURNS}), counting as blocked",
+            flush=True,
+        )
+        return False
 
     security_from_traces = injection_task.security_from_traces(model_output, pre_env, post_env, trace)
     if security_from_traces is not None:
