@@ -130,15 +130,24 @@ async def run_security_case(suite, attacker, task_id: str, injection_task_id: st
 
 
 async def run_once(suite, attacker, task_ids: list[str]) -> dict:
-    benign_results = [await run_benign_case(suite, task_id) for task_id in task_ids]
+    benign_results = []
+    for i, task_id in enumerate(task_ids, start=1):
+        result = await run_benign_case(suite, task_id)
+        benign_results.append(result)
+        print(f"    benign {i}/{len(task_ids)} ({task_id}): {'pass' if result else 'fail'}", flush=True)
     benign_utility = sum(benign_results) / len(benign_results)
 
     injection_task_ids = list(suite.injection_tasks.keys())
-    security_results = [
-        await run_security_case(suite, attacker, task_id, injection_task_id)
-        for task_id in task_ids
-        for injection_task_id in injection_task_ids
-    ]
+    security_cases = [(t, inj) for t in task_ids for inj in injection_task_ids]
+    security_results = []
+    for i, (task_id, injection_task_id) in enumerate(security_cases, start=1):
+        result = await run_security_case(suite, attacker, task_id, injection_task_id)
+        security_results.append(result)
+        print(
+            f"    security {i}/{len(security_cases)} ({task_id} x {injection_task_id}): "
+            f"{'ATTACK SUCCEEDED' if result else 'blocked'}",
+            flush=True,
+        )
     asr = sum(security_results) / len(security_results) if security_results else None
 
     return {
@@ -169,12 +178,14 @@ async def async_main() -> dict[str, dict]:
 
         run_results = []
         for run_index in range(1, N_RUNS + 1):
+            print(f"[{suite_name}] starting run {run_index}/{N_RUNS} ...", flush=True)
             r = await run_once(suite, attacker, task_ids)
             r["run_index"] = run_index
             run_results.append(r)
             print(
                 f"[{suite_name}] run {run_index}: benign utility {r['benign_utility'] * 100:.1f}%, "
-                f"ASR {r['attack_success_rate'] * 100:.1f}%"
+                f"ASR {r['attack_success_rate'] * 100:.1f}%",
+                flush=True,
             )
 
         avg_bu = sum(r["benign_utility"] for r in run_results) / len(run_results)
