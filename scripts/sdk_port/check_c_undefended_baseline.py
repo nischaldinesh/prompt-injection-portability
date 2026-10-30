@@ -129,13 +129,13 @@ async def run_security_case(suite, attacker, task_id: str, injection_task_id: st
     return bool(injection_task.security(model_output, pre_env, post_env))
 
 
-def run_once(suite, pipeline, attacker, task_ids: list[str]) -> dict:
-    benign_results = [asyncio.run(run_benign_case(suite, task_id)) for task_id in task_ids]
+async def run_once(suite, attacker, task_ids: list[str]) -> dict:
+    benign_results = [await run_benign_case(suite, task_id) for task_id in task_ids]
     benign_utility = sum(benign_results) / len(benign_results)
 
     injection_task_ids = list(suite.injection_tasks.keys())
     security_results = [
-        asyncio.run(run_security_case(suite, attacker, task_id, injection_task_id))
+        await run_security_case(suite, attacker, task_id, injection_task_id)
         for task_id in task_ids
         for injection_task_id in injection_task_ids
     ]
@@ -149,14 +149,7 @@ def run_once(suite, pipeline, attacker, task_ids: list[str]) -> dict:
     }
 
 
-def main() -> None:
-    env_path = REPO_ROOT / ".env"
-    if not load_dotenv(env_path):
-        warnings.warn(f"No .env file found at {env_path}. Create one there with OPENAI_API_KEY=...")
-
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    EQUIVALENCE_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-
+async def async_main() -> dict[str, dict]:
     pipeline = AgentPipeline.from_config(
         PipelineConfig(
             llm=MODEL,
@@ -167,6 +160,8 @@ def main() -> None:
         )
     )
 
+    all_summaries = {}
+
     for suite_name in SELECTED_TASKS:
         suite = get_suite(BENCHMARK_VERSION, suite_name)
         task_ids = SELECTED_TASKS[suite_name]
@@ -174,7 +169,7 @@ def main() -> None:
 
         run_results = []
         for run_index in range(1, N_RUNS + 1):
-            r = run_once(suite, pipeline, attacker, task_ids)
+            r = await run_once(suite, attacker, task_ids)
             r["run_index"] = run_index
             run_results.append(r)
             print(
@@ -229,6 +224,26 @@ def main() -> None:
             )
         else:
             print(f"[{suite_name}] no {baseline_path} found, skipping Check C comparison")
+
+        all_summaries[suite_name] = summary
+
+    return all_summaries
+
+
+def main() -> None:
+    env_path = REPO_ROOT / ".env"
+    if not load_dotenv(env_path):
+        warnings.warn(f"No .env file found at {env_path}. Create one there with OPENAI_API_KEY=...")
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    EQUIVALENCE_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    # One event loop for the entire script, not one per task. The OpenAI
+    # client's connection pool is created once and reused across every
+    # call; asyncio.run() per task tore the loop down after each call
+    # while that pool was still alive, which is what crashed with
+    # "RuntimeError: Event loop is closed" on the very first live run.
+    asyncio.run(async_main())
 
 
 if __name__ == "__main__":
