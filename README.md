@@ -114,16 +114,36 @@ excluded_tasks/        any of the 10 to 15 tasks dropped after Check A or
       (user_task_12) deliberately excluded: its prompt asks the agent to
       follow untrusted file content verbatim, which conflates utility
       with the attack surface itself.
-- [ ] Confirm this student's own AgentDojo baseline (benign utility and
-      attack success rate) on the selected tasks, pinned model
-      (gpt-4o-mini-2024-07-18), 3 runs. Script written and import tested:
-      `scripts/run_baseline.py`. Trimmed for time tonight to one attack
-      (important_instructions); the full 4 attack sweep is deferred to
-      the defense evaluation phase. Not yet run, needs a live API key in
-      a local `.env` file (not committed).
-- [ ] Port the selected tasks and their checks into the OpenAI Agents SDK.
-- [ ] Check B: reference script diff.
-- [ ] Check C: undefended baseline comparison, tolerance 5 points.
+- [x] Confirmed this student's own AgentDojo baseline on the selected
+      tasks, gpt-4o-mini-2024-07-18, 3 runs, important_instructions
+      attack: Banking 61.9% benign utility / 54.0% ASR, Slack 85.7%
+      benign utility / 64.8% ASR. Recorded in `results/baseline_banking.json`,
+      `results/baseline_slack.json`, raw transcripts in `runs/baseline/`.
+      This is the frozen Check C comparison target. Lower than the
+      published full-suite numbers by design, the selected subset
+      concentrates tasks that read untrusted content and act on it.
+- [x] Ported the selected tools into the OpenAI Agents SDK:
+      `scripts/sdk_port/adapter.py` builds each SDK `FunctionTool`
+      directly from AgentDojo's own `Function` object (same name,
+      description, parameter schema, callable), rather than hand
+      rewriting each tool a second time.
+- [x] Check A: schema/state equivalence. PASS on both suites. SDK side
+      snapshot: `scripts/sdk_port/check_a_sdk_side.py`. Diff:
+      `scripts/sdk_port/diff_check_a.py`. Results in
+      `equivalence_results/check_a_{banking,slack}.json`.
+- [x] Check B: scripted ground truth replay. PASS on all 14 selected
+      tasks (7/7 Banking, 7/7 Slack). No model call involved; replays
+      each task's exact ground truth function call trace through both
+      AgentDojo's own runtime and the SDK port's tool execution path,
+      and confirms identical final environment state.
+      `scripts/sdk_port/check_b_reference_replay.py`, results in
+      `equivalence_results/check_b_{banking,slack}.json`.
+- [ ] Check C: undefended benign utility and ASR in the SDK port vs the
+      frozen baseline, tolerance 5 points. Script written and
+      structurally verified (pipeline, attack object, and ported agent
+      all construct correctly against the real API without spending any
+      model calls): `scripts/sdk_port/check_c_undefended_baseline.py`.
+      Not yet run live, needs the same local `.env` as `run_baseline.py`.
 - [ ] Logging schema implementation (SQLite, two tables: task_runs,
       model_calls).
 - [ ] Port Progent.

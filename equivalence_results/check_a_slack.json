@@ -1,0 +1,8 @@
+{
+  "suite": "slack",
+  "check": "A",
+  "passed": true,
+  "n_agentdojo_tools": 11,
+  "n_sdk_tools": 11,
+  "mismatches": []
+}
