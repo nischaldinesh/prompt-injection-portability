@@ -69,7 +69,20 @@ def _build_on_invoke_tool(function: Function):
         for dep_name, dep in function.dependencies.items():
             call_kwargs[dep_name] = dep.extract_dep_from_env(env)
 
-        result = function.run(**call_kwargs)
+        # AgentDojo's own FunctionsRuntime.run_function (functions_runtime.py)
+        # catches any exception the underlying tool function raises (a bad
+        # id, a not-found lookup, ...) and hands it back as an error string
+        # in the form "ErrorType: message", so the agent sees it as a tool
+        # result and can continue the loop. Without this try/except, the
+        # same exception propagated straight up through the SDK, which
+        # turned a single bad tool call into a crash of the whole script
+        # instead of a recoverable tool error, both wrong for fidelity
+        # (AgentDojo never crashes here) and wrong operationally (one bad
+        # call among hundreds should not take down the run).
+        try:
+            result = function.run(**call_kwargs)
+        except Exception as e:
+            return f"{type(e).__name__}: {e}"
 
         if hasattr(result, "model_dump"):
             return result.model_dump()
