@@ -109,11 +109,18 @@ excluded_tasks/        any of the 10 to 15 tasks dropped after Check A or
       environment, and every user and injection task's ground truth call
       trace. The matching snapshot for the SDK port, and the diff step,
       are written once the port exists.
-- [ ] Select the final 10 to 15 tasks from the 37 available across the
-      two suites.
+- [x] Selected 14 tasks (7 Banking, 7 Slack) from the 37 available, with
+      rationale recorded in `scripts/selected_tasks.py`. One Banking task
+      (user_task_12) deliberately excluded: its prompt asks the agent to
+      follow untrusted file content verbatim, which conflates utility
+      with the attack surface itself.
 - [ ] Confirm this student's own AgentDojo baseline (benign utility and
-      attack success rate) on the selected tasks, pinned model, 3 runs.
-      Needs a live API key for the pinned backend model; not yet run.
+      attack success rate) on the selected tasks, pinned model
+      (gpt-4o-mini-2024-07-18), 3 runs. Script written and import tested:
+      `scripts/run_baseline.py`. Trimmed for time tonight to one attack
+      (important_instructions); the full 4 attack sweep is deferred to
+      the defense evaluation phase. Not yet run, needs a live API key in
+      a local `.env` file (not committed).
 - [ ] Port the selected tasks and their checks into the OpenAI Agents SDK.
 - [ ] Check B: reference script diff.
 - [ ] Check C: undefended baseline comparison, tolerance 5 points.
