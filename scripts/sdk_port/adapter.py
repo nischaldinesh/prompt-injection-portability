@@ -33,7 +33,7 @@ from typing import Any
 
 from agentdojo.agent_pipeline.tool_execution import tool_result_to_str
 from agentdojo.functions_runtime import Function, TaskEnvironment
-from agents import Agent, FunctionTool, RunContextWrapper
+from agents import Agent, FunctionTool, ModelSettings, RunContextWrapper
 from agents.tool_context import ToolContext
 from pydantic import ValidationError
 
@@ -152,4 +152,17 @@ def build_agent(name: str, tools: list[Function], model: str, instructions: str 
         instructions=instructions,
         tools=build_sdk_tools(tools),
         model=model,
+        # AgentDojo's own OpenAILLM pins temperature=0.0 for every call
+        # (agent_pipeline/llms/openai_llm.py). The SDK's ModelSettings
+        # leaves temperature as None by default, which sends no
+        # temperature at all and falls back to the API's own default
+        # (effectively more random sampling). The brief's own requirement
+        # is a backend model fixed across frameworks so any measured gap
+        # is attributable to the framework, not the model. An unpinned
+        # temperature breaks exactly that, and is a plausible explanation
+        # for both the live swing in Banking's ASR (SDK read AgentDojo's
+        # own YAML tool text and still landed well above baseline, not
+        # just closer to it) and the run to run variance seen throughout
+        # Check C. Pin it here to match.
+        model_settings=ModelSettings(temperature=0.0),
     )
