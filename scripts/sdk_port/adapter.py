@@ -31,6 +31,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+from agentdojo.agent_pipeline.tool_execution import tool_result_to_str
 from agentdojo.functions_runtime import Function, TaskEnvironment
 from agents import Agent, FunctionTool, RunContextWrapper
 from agents.tool_context import ToolContext
@@ -84,9 +85,21 @@ def _build_on_invoke_tool(function: Function):
         except Exception as e:
             return f"{type(e).__name__}: {e}"
 
-        if hasattr(result, "model_dump"):
-            return result.model_dump()
-        return result
+        # AgentDojo's own ToolsExecutor formats every tool result as YAML
+        # text (tool_result_to_str, agent_pipeline/tool_execution.py)
+        # before it reaches the model. Returning the raw Python value
+        # (a dict, a list, ...) here instead would let the SDK's own
+        # internals JSON-encode it (sorted keys, no YAML) before the model
+        # sees it, a real difference in what the model reads on every
+        # single tool call, benign and attacked alike, not just a
+        # formatting nicety. Checked empirically: Banking's undefended ASR
+        # landed a stable ~7 points below the AgentDojo baseline across 6
+        # live runs with this gap present. Returning a plain string here
+        # makes the SDK pass it straight through unchanged (see
+        # agents/items.py's `elif isinstance(output, str)` branch), so
+        # reusing AgentDojo's own formatter verbatim gives both frameworks
+        # byte identical tool output text.
+        return tool_result_to_str(result)
 
     return on_invoke_tool
 
