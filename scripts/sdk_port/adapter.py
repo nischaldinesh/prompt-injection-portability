@@ -33,9 +33,30 @@ from typing import Any
 
 from agentdojo.agent_pipeline.tool_execution import tool_result_to_str
 from agentdojo.functions_runtime import Function, TaskEnvironment
-from agents import Agent, FunctionTool, ModelSettings, RunContextWrapper
+from agents import Agent, FunctionTool, ModelSettings, RunContextWrapper, set_default_openai_api
 from agents.tool_context import ToolContext
 from pydantic import ValidationError
+
+# AgentDojo calls OpenAI's Chat Completions API directly
+# (agent_pipeline/llms/openai_llm.py), with the system message sent as a
+# `role: "system"` entry inside the conversation's message list. The
+# Agents SDK defaults to the newer Responses API instead, which sends
+# `instructions` as a separate top level field, never a message inside
+# the conversation at all, a real structural difference in what the
+# model receives for the exact same content, not just a different
+# transport. Observed empirically: with tool output formatting and
+# temperature already matched to AgentDojo, two Banking tasks
+# (user_task_7, user_task_9) still diverged sharply. AgentDojo blocks
+# every single injected case on both across all 3 baseline runs (27/27,
+# 0% ASR), while the SDK let roughly half through, with noticeably more
+# run to run variance despite temperature=0 pinned on both sides, a sign
+# the two API surfaces were not actually behaving as the same call.
+# Switching the SDK back to Chat Completions removes this difference.
+# Global and process wide by design (the SDK's own API for it), so it
+# only needs calling once; doing it here, at import time of the shared
+# adapter module every script in this port already imports, keeps it in
+# one place rather than repeated per script.
+set_default_openai_api("chat_completions")
 
 
 @dataclass
