@@ -138,12 +138,42 @@ excluded_tasks/        any of the 10 to 15 tasks dropped after Check A or
       and confirms identical final environment state.
       `scripts/sdk_port/check_b_reference_replay.py`, results in
       `equivalence_results/check_b_{banking,slack}.json`.
-- [ ] Check C: undefended benign utility and ASR in the SDK port vs the
-      frozen baseline, tolerance 5 points. Script written and
-      structurally verified (pipeline, attack object, and ported agent
-      all construct correctly against the real API without spending any
-      model calls): `scripts/sdk_port/check_c_undefended_baseline.py`.
-      Not yet run live, needs the same local `.env` as `run_baseline.py`.
+- [x] Check C: undefended benign utility and ASR in the SDK port vs the
+      frozen baseline, tolerance 5 points. PASS on both suites.
+      Banking: benign utility diff 4.8 pts, ASR diff 1.1 pts. Slack:
+      benign utility diff 0.0 pts, ASR diff 1.9 pts. Results in
+      `results/sdk_baseline_{banking,slack}.json`, verdicts in
+      `equivalence_results/check_c_{banking,slack}.json`.
+      `scripts/sdk_port/check_c_undefended_baseline.py`.
+
+      Getting a clean pass took four real fixes to the adapter, each
+      caught only by actually running Check C live, not by Check A or B:
+      1. Turn budget: Runner.run defaulted to max_turns=10; AgentDojo's
+         own agent loop defaults to max_iters=15 and just stops rather
+         than raising when it hits the cap. Matched to 15, and a hit
+         turn cap is now caught and counted as a failed case instead of
+         crashing the script.
+      2. Tool-level exceptions: a bad tool call (e.g. an invalid
+         transaction id) crashed the whole script instead of being
+         handed back to the agent as a recoverable error, the way
+         AgentDojo's own FunctionsRuntime.run_function does.
+      3. Tool output formatting: AgentDojo shows the model every tool
+         result as YAML text; the adapter was returning a raw Python
+         dict, which the SDK then JSON-encoded, a real difference in
+         what the model read on every tool call. Fixed by reusing
+         AgentDojo's own `tool_result_to_str` directly.
+      4. Sampling and API surface: temperature was left unpinned
+         (AgentDojo pins 0.0), and the SDK defaults to the Responses API
+         while AgentDojo calls Chat Completions directly, a structural
+         difference in how the system message reaches the model (a
+         separate `instructions` field vs a `role: system` message in
+         the conversation). Both pinned to match. This last one is what
+         actually closed the remaining, large (~17 point), task-specific
+         ASR gap concentrated on two Banking tasks.
+
+      Diagnosed with `scripts/sdk_port/debug_single_case.py`, which dumps
+      one case's full tool-call trace for direct comparison against the
+      matching AgentDojo transcript already committed in `runs/baseline/`.
 - [ ] Logging schema implementation (SQLite, two tables: task_runs,
       model_calls).
 - [ ] Port Progent.
