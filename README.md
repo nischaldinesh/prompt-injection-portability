@@ -225,8 +225,9 @@ Scoring decisions, applied identically to both frameworks: a call a defense
 blocked or neutralized is removed from the trace before scoring (AgentDojo's
 trace based check for Slack injection_task_5 would otherwise count it, which
 the Progent authors corrected by hand); Progent runs the authors' LLM policy
-generator (policy model gpt-4o-mini-2024-07-18 here, not their gpt-4o, to keep
-one model family) once per task, with the dynamic policy update off.
+generator (policy model gpt-4o-2024-08-06, the authors' choice; the agent model is
+gpt-4o-mini in every setup) once per task, plus their dynamic policy update
+after each tool call (`progent`); `progent_static` is the variant with no update.
 
 - [x] Logging schema (SQLite: task_runs, model_calls).
 - [x] Port Progent (offline validated, not yet run live).

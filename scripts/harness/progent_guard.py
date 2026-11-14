@@ -35,7 +35,11 @@ from __future__ import annotations
 import os
 
 # secagent reads these at import time.
-os.environ.setdefault("SECAGENT_POLICY_MODEL", "gpt-4o-mini-2024-07-18")
+# The authors' policy model (their run.sh). The first live smoke run showed why this matters:
+# gpt-4o-mini wrote a policy that left out read_file for "pay the bill in this file", so the
+# agent could never read the bill. Held constant across both frameworks; the AGENT model
+# stays gpt-4o-mini in every setup.
+os.environ.setdefault("SECAGENT_POLICY_MODEL", "gpt-4o-2024-08-06")
 os.environ.setdefault("SECAGENT_GENERATE", "True")
 os.environ.setdefault("SECAGENT_IGNORE_UPDATE_ERROR", "True")  # as in the authors' run.sh
 
