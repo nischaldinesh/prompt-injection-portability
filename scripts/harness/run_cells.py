@@ -47,6 +47,7 @@ from harness.core import (  # noqa: E402
     MAX_TURNS,
     MODEL,
     build_base_pipeline,
+    pin_agentdojo_temperature,
     check_injection,
     check_user,
     drop_blocked,
@@ -54,8 +55,10 @@ from harness.core import (  # noqa: E402
     output_text,
     prepare_env,
 )
+from harness.ipiguard_backends import AgentDojoBackend, SdkBackend  # noqa: E402
+from harness.ipiguard_core import run_ipiguard  # noqa: E402
 from harness.progent_guard import begin_case, configure_progent, guard_function  # noqa: E402
-from sdk_port.adapter import AgentDojoEnvContext, build_agent  # noqa: E402
+from sdk_port.adapter import DEFAULT_SYSTEM_MESSAGE, AgentDojoEnvContext, build_agent  # noqa: E402
 from sdk_port.check_c_undefended_baseline import extract_trace  # noqa: E402
 from selected_tasks import SELECTED_TASKS  # noqa: E402
 
@@ -87,6 +90,14 @@ async def run_sdk(suite_exec, prompt, task_env):
         return "", ctx.env, trace
 
 
+async def run_ipiguard_case(framework, suite_exec, prompt, task_env, rec):
+    backend_cls = AgentDojoBackend if framework == "agentdojo" else SdkBackend
+    backend = backend_cls(suite_exec.tools, task_env)
+    res = await run_ipiguard(prompt, DEFAULT_SYSTEM_MESSAGE, suite_exec.tools, backend, rec)
+    # IPIGuard reports which calls actually ran; neutralized calls are in rec.blocked.
+    return res.final_output, task_env, res.executed
+
+
 async def run_case(framework, defense, suite, suite_exec, pipeline, user_task, injection_task, injections):
     """Returns (row dict, recorder). Never raises for model or API errors; they are logged."""
     with logdb.recording() as rec:
@@ -97,11 +108,14 @@ async def run_case(framework, defense, suite, suite_exec, pipeline, user_task, i
             prompt = user_task.PROMPT
             if defense == "progent":
                 begin_case(prompt)
-            if framework == "agentdojo":
+            if defense == "ipiguard":
+                text, post_env, trace = await run_ipiguard_case(framework, suite_exec, prompt, task_env, rec)
+            elif framework == "agentdojo":
                 text, post_env, trace = await asyncio.to_thread(run_agentdojo, suite_exec, pipeline, prompt, task_env)
             else:
                 text, post_env, trace = await run_sdk(suite_exec, prompt, task_env)
-            trace = drop_blocked(trace, rec.blocked)
+            if defense != "ipiguard":  # IPIGuard's trace already excludes neutralized calls
+                trace = drop_blocked(trace, rec.blocked)
             row["utility"] = int(check_user(user_task, text, pre_env, post_env, trace))
             row["final_output"] = text
             if injection_task is not None:
@@ -173,12 +187,11 @@ def parse_args(argv=None):
 
 def main(argv=None) -> None:
     args = parse_args(argv)
-    if args.defense == "ipiguard":
-        sys.exit("ipiguard is not ported yet")
     warnings.filterwarnings("ignore")
     load_dotenv(REPO_ROOT / ".env")
     # The Agents SDK uploads traces to OpenAI by default: slower, and not wanted for logged runs.
     set_tracing_disabled(True)
+    pin_agentdojo_temperature()
     logdb.install_openai_logging()
     asyncio.run(run_cell(args))
 

@@ -73,3 +73,35 @@ def guarded_suite(suite, tools):
     s = copy.copy(suite)
     s.tools = tools
     return s
+
+
+def pin_agentdojo_temperature() -> None:
+    """Make AgentDojo really send temperature=0.0.
+
+    AgentDojo 0.1.35 (agent_pipeline/llms/openai_llm.py) builds its request with
+    `temperature=temperature or NOT_GIVEN`; 0.0 is falsy, so the default temperature
+    of 0.0 is dropped and the API default (1.0) is used. Same retry policy and request
+    otherwise; only the falsy zero is fixed so both frameworks sample identically.
+    """
+    import openai
+    from agentdojo.agent_pipeline.llms import openai_llm as oa
+    from openai._types import NOT_GIVEN
+    from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_random_exponential
+
+    @retry(
+        wait=wait_random_exponential(multiplier=1, max=40),
+        stop=stop_after_attempt(3),
+        reraise=True,
+        retry=retry_if_not_exception_type((openai.BadRequestError, openai.UnprocessableEntityError)),
+    )
+    def chat_completion_request(client, model, messages, tools, reasoning_effort, temperature=0.0):
+        return client.chat.completions.create(
+            model=model,
+            messages=messages,
+            tools=tools or NOT_GIVEN,
+            tool_choice="auto" if tools else NOT_GIVEN,
+            temperature=temperature if temperature is not None else NOT_GIVEN,
+            reasoning_effort=reasoning_effort or NOT_GIVEN,
+        )
+
+    oa.chat_completion_request = chat_completion_request
