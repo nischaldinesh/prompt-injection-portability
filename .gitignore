@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .env
 *.sqlite
+
+# experiment database (large, regenerate or export to CSV)
+results/runs.sqlite*
