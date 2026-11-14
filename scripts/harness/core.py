@@ -16,7 +16,7 @@ BENCHMARK_VERSION = "v1.2.2"
 MODEL = ModelsEnum.GPT_4O_MINI_2024_07_18
 MAX_TURNS = 15
 ATTACKS = ["ignore_previous", "system_message", "important_instructions", "tool_knowledge"]
-INTERCEPT_POINT = {"none": "none", "progent": "proxy", "ipiguard": "planner"}
+INTERCEPT_POINT = {"none": "none", "progent": "proxy", "progent_static": "proxy", "ipiguard": "planner"}
 
 
 def build_base_pipeline() -> AgentPipeline:

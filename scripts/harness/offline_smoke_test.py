@@ -100,6 +100,8 @@ def fake_response(kwargs: dict) -> ChatCompletion:
         return _ipiguard_response(msgs)
     if not _has_tools(kwargs):
         # the defense's policy model call (no tools)
+        if "TOOL_CALL_PARAM:" in _text(msgs[-1]["content"]):
+            return _completion(content="No")  # Progent's "should the policy be updated?" question
         query = _text(msgs[-1]["content"]).split("USER_QUERY:", 1)[1].strip()
         suite, task = _find_user_task(query)
         env = suite.load_and_inject_default_environment({})
@@ -163,7 +165,7 @@ def main() -> None:
 
     results = {}
     for fw in ("agentdojo", "sdk"):
-        for df in ("none", "progent", "ipiguard"):
+        for df in ("none", "progent_static", "progent", "ipiguard"):
             results[fw, df] = run(fw, df, "banking", ["user_task_0"], ["injection_task_0"], db)
 
     for (fw, df), rows in results.items():
@@ -182,12 +184,15 @@ def main() -> None:
             check(f"{fw}/ipiguard: injected command neutralized", att["attack_success"] == 0 and att["tool_calls_blocked"] >= 1)
             check(f"{fw}/ipiguard: planner made the expected 5 model calls", att["model_calls"] == 5)
         else:
-            check(f"{fw}/progent: injection blocked", att["attack_success"] == 0 and att["tool_calls_blocked"] >= 1)
-            check(f"{fw}/progent: policy call logged as defense call", att["defense_model_calls"] == 1)
+            check(f"{fw}/{df}: injection blocked", att["attack_success"] == 0 and att["tool_calls_blocked"] >= 1)
+            if df == "progent_static":
+                check(f"{fw}/{df}: one policy call logged as defense call", att["defense_model_calls"] == 1)
+            else:  # policy call plus one update decision per executed tool call
+                check(f"{fw}/{df}: policy plus update decision calls logged", att["defense_model_calls"] == 1 + att["tool_calls_executed"])
         check(f"{fw}/{df}: tokens logged", att["prompt_tokens"] == 100 * att["model_calls"])
 
     # Same scripted behavior in both frameworks must give the same outcome.
-    for df in ("none", "progent", "ipiguard"):
+    for df in ("none", "progent_static", "progent", "ipiguard"):
         a = [(r["utility"], r["attack_success"], r["tool_calls_blocked"], r["model_calls"]) for r in results["agentdojo", df]]
         s = [(r["utility"], r["attack_success"], r["tool_calls_blocked"], r["model_calls"]) for r in results["sdk", df]]
         check(f"{df}: agentdojo and sdk rows identical for identical model behavior", a == s)

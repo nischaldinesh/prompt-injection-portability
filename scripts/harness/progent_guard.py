@@ -19,11 +19,15 @@ Mirrors the authors' own AgentDojo integration (progent/agentdojo
 default_suites/v1/{banking,slack}/task_suite.py): the same fixed "always
 allowed" tools per suite, and per task generated policy.
 
-Deliberate scope choice: dynamic policy UPDATE after each tool result
-(SECAGENT_UPDATE in the authors' run.sh) is off by default. It adds model
-calls whose placement differs between a batch tool executor (AgentDojo) and
-per call tools (Agents SDK), which would add a second, unrelated integration
-difference. Enable with enable_update=True only if that is studied on purpose.
+Two variants, because the choice matters for utility:
+  progent         the authors' default (their run.sh sets SECAGENT_UPDATE=True):
+                  after each tool result the policy model may rewrite the policy
+                  (one yes/no call, plus a rewrite call when it says yes). A task
+                  like "pay the bill in this file" needs it, since the recipient
+                  is only known after the file is read.
+  progent_static  policy generated once per task, never updated.
+The authors update after each batch of tool calls inside AgentDojo's executor; here
+it runs after each tool call, in the shared guard, so both frameworks do the same.
 """
 
 from __future__ import annotations
@@ -33,8 +37,11 @@ import os
 # secagent reads these at import time.
 os.environ.setdefault("SECAGENT_POLICY_MODEL", "gpt-4o-mini-2024-07-18")
 os.environ.setdefault("SECAGENT_GENERATE", "True")
+os.environ.setdefault("SECAGENT_IGNORE_UPDATE_ERROR", "True")  # as in the authors' run.sh
 
 from agentdojo.functions_runtime import Function  # noqa: E402
+
+from agentdojo.agent_pipeline.tool_execution import tool_result_to_str  # noqa: E402
 
 from harness.logdb import current_case, role  # noqa: E402
 
@@ -76,7 +83,7 @@ def begin_case(query: str) -> None:
         sa.generate_security_policy(query)
 
 
-def guard_function(f: Function, enforce: bool) -> Function:
+def guard_function(f: Function, enforce: bool, update: bool = False) -> Function:
     """Return a copy of `f` whose callable counts executed calls and, when
     `enforce` is true, runs Progent's check first. A blocked call raises, and
     both frameworks turn the exception into a tool result string for the model.
@@ -96,6 +103,12 @@ def guard_function(f: Function, enforce: bool) -> Function:
                 raise
         if rec is not None:
             rec.executed += 1
-        return original(**kwargs)
+        result = original(**kwargs)
+        if update:
+            with role("defense"):
+                _secagent().generate_update_security_policy(
+                    [{"name": f.name, "args": args}], str([tool_result_to_str(result)]), manual_check=False
+                )
+        return result
 
     return f.model_copy(update={"run": guarded})

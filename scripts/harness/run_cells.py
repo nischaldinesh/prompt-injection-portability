@@ -107,7 +107,7 @@ async def run_case(framework, defense, suite, suite_exec, pipeline, user_task, i
         try:
             pre_env, task_env = prepare_env(suite, user_task, injections)
             prompt = user_task.PROMPT
-            if defense == "progent":
+            if defense in ("progent", "progent_static"):
                 begin_case(prompt)
             if defense == "ipiguard":
                 text, post_env, trace = await run_ipiguard_case(framework, suite_exec, prompt, task_env, rec)
@@ -137,8 +137,9 @@ async def run_cell(args) -> None:
 
     for suite_name in suites:
         suite = get_suite(BENCHMARK_VERSION, suite_name)
-        enforce = args.defense == "progent"
-        suite_exec = guarded_suite(suite, [guard_function(f, enforce) for f in suite.tools])
+        enforce = args.defense in ("progent", "progent_static")
+        update = args.defense == "progent"
+        suite_exec = guarded_suite(suite, [guard_function(f, enforce, update) for f in suite.tools])
         if enforce:
             configure_progent(suite_name, suite.tools)
         attacker = load_attack(args.attack, suite, pipeline)  # ORIGINAL suite, see guarded_suite
@@ -182,7 +183,7 @@ async def run_cell(args) -> None:
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--framework", required=True, choices=["agentdojo", "sdk"])
-    p.add_argument("--defense", required=True, choices=["none", "progent", "ipiguard"])
+    p.add_argument("--defense", required=True, choices=["none", "progent", "progent_static", "ipiguard"])
     p.add_argument("--attack", required=True, choices=ATTACKS)
     p.add_argument("--suite", required=True, choices=["banking", "slack", "both"])
     p.add_argument("--repeats", type=int, nargs="+", default=[1, 2, 3])
