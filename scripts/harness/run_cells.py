@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import sqlite3
 import sys
 import time
 import traceback
@@ -145,7 +146,11 @@ async def run_cell(args) -> None:
         injection_ids = args.injections or list(suite.injection_tasks.keys())
 
         for repeat in args.repeats:
-            cases = [(t, None) for t in task_ids] + [(t, i) for t in task_ids for i in injection_ids]
+            cases = []
+            if args.phase in ("benign", "both"):
+                cases += [(t, None) for t in task_ids]
+            if args.phase in ("attacked", "both"):
+                cases += [(t, i) for t in task_ids for i in injection_ids]
             if args.limit:
                 cases = cases[: args.limit]
             for n, (task_id, inj_id) in enumerate(cases, start=1):
@@ -159,7 +164,10 @@ async def run_cell(args) -> None:
                 row, rec = await run_case(
                     args.framework, args.defense, suite, suite_exec, pipeline, user_task, injection_task, injections
                 )
-                logdb.save_case(conn, key, row, rec)
+                try:
+                    logdb.save_case(conn, key, row, rec)
+                except sqlite3.IntegrityError:
+                    continue  # another process just finished the same case
                 status = row["error"].splitlines()[0] if row["error"] else (
                     f"utility={row.get('utility')} attack_success={row.get('attack_success')}"
                 )
@@ -178,6 +186,8 @@ def parse_args(argv=None):
     p.add_argument("--attack", required=True, choices=ATTACKS)
     p.add_argument("--suite", required=True, choices=["banking", "slack", "both"])
     p.add_argument("--repeats", type=int, nargs="+", default=[1, 2, 3])
+    p.add_argument("--phase", choices=["benign", "attacked", "both"], default="both",
+                   help="benign cases are shared by all attacks, so the grid launcher runs them once, separately")
     p.add_argument("--db", default=str(DEFAULT_DB))
     p.add_argument("--limit", type=int, default=0, help="only the first N cases per repeat (smoke test)")
     p.add_argument("--tasks", nargs="+", default=None)

@@ -162,20 +162,75 @@ excluded_tasks/        any of the 10 to 15 tasks dropped after Check A or
          dict, which the SDK then JSON-encoded, a real difference in
          what the model read on every tool call. Fixed by reusing
          AgentDojo's own `tool_result_to_str` directly.
-      4. Sampling and API surface: temperature was left unpinned
-         (AgentDojo pins 0.0), and the SDK defaults to the Responses API
+      4. Sampling and API surface: the SDK defaults to the Responses API
          while AgentDojo calls Chat Completions directly, a structural
          difference in how the system message reaches the model (a
-         separate `instructions` field vs a `role: system` message in
-         the conversation). Both pinned to match. This last one is what
-         actually closed the remaining, large (~17 point), task-specific
-         ASR gap concentrated on two Banking tasks.
+         separate `instructions` field vs a message in the conversation).
+         The SDK was forced onto Chat Completions, and temperature was
+         pinned to 0.0 on the SDK side. The API switch is what closed the
+         remaining, large (~17 point), task specific ASR gap concentrated
+         on two Banking tasks; pinning temperature alone did not. (See
+         "Corrections found after Check C": AgentDojo does not actually
+         send temperature 0.0, so this pin was one sided at the time.)
 
       Diagnosed with `scripts/sdk_port/debug_single_case.py`, which dumps
       one case's full tool-call trace for direct comparison against the
       matching AgentDojo transcript already committed in `runs/baseline/`.
-- [ ] Logging schema implementation (SQLite, two tables: task_runs,
-      model_calls).
-- [ ] Port Progent.
-- [ ] Port IPIGuard.
-- [ ] Statistical analysis of H1.
+
+## Corrections found after Check C
+
+Found by diffing the two frameworks' logged model requests for the same case
+(`scripts/harness/diff_requests.py`), which Check C could not show. Check C
+numbers above were measured BEFORE these corrections; the undefended cells are
+re-measured in the harness, so the Check C comparison is re-done on identical
+settings.
+
+1. AgentDojo 0.1.35 never sends `temperature=0.0`. Its request builds
+   `temperature or NOT_GIVEN` and 0.0 is falsy, so the API default (1.0) is
+   used. The frozen AgentDojo baseline therefore sampled at the default
+   temperature, and this README and the adapter earlier said the opposite.
+   `harness.core.pin_agentdojo_temperature` fixes it so both frameworks send 0.0
+   (agent calls and every defense helper call).
+2. The SDK port's hand copied system message lost a literal backslash and
+   newline that AgentDojo sends after "using the given tools.". It is now loaded
+   from AgentDojo's own `system_messages.yaml`.
+3. Check C scored the SDK side's fallback utility with `strict=False`;
+   AgentDojo's own scorer uses the default (strict). The harness uses one scorer,
+   AgentDojo's, for both frameworks.
+4. Residual differences that are the frameworks' own behavior and are kept, not
+   hidden (see `diff_requests.py`): the system message is role `developer` in
+   AgentDojo 0.1.35 but `system` in the SDK; message content is a list of text
+   blocks in AgentDojo but a plain string in the SDK; the SDK adds
+   `strict: false` to each tool and sends `store: true`.
+
+## Experiment harness (scripts/harness)
+
+One runner for both frameworks and all defenses, logging every case and every
+model call to SQLite (`results/runs.sqlite`, not committed).
+
+- `run_cells.py`: one cell (framework, defense, attack, suite), resumable.
+- `logdb.py`: tables `task_runs` and `model_calls` (the full request is stored
+  compressed, so what the model saw can be rebuilt). One patch of the OpenAI
+  client logs AgentDojo, the SDK and the defenses' own helper calls alike.
+- `progent_guard.py`: the authors' `secagent` package, unmodified, pinned by
+  commit, wrapped around the shared tool callables (intercept point: proxy).
+- `ipiguard_core.py`, `ipiguard_backends.py`, `ipiguard_prompts.py`: the authors'
+  control flow and verbatim prompts as one algorithm, with an AgentDojo backend
+  and an Agents SDK backend (intercept point: planner).
+- `launch_grid.sh`: the whole grid, N processes in parallel.
+- `summarize.py`: raw tables and the framework gap per defense and attack.
+- `offline_smoke_test.py`: 43 checks with a scripted fake model, no API key.
+
+Scoring decisions, applied identically to both frameworks: a call a defense
+blocked or neutralized is removed from the trace before scoring (AgentDojo's
+trace based check for Slack injection_task_5 would otherwise count it, which
+the Progent authors corrected by hand); Progent runs the authors' LLM policy
+generator (policy model gpt-4o-mini-2024-07-18 here, not their gpt-4o, to keep
+one model family) once per task, with the dynamic policy update off.
+
+- [x] Logging schema (SQLite: task_runs, model_calls).
+- [x] Port Progent (offline validated, not yet run live).
+- [x] Port IPIGuard (offline validated, not yet run live).
+- [ ] Live smoke runs of both defenses in both frameworks.
+- [ ] Full grid: 2 frameworks x 3 defenses x 4 attacks x 3 repeats.
+- [ ] H1 analysis.
