@@ -230,8 +230,21 @@ gpt-4o-mini in every setup) once per task, plus their dynamic policy update
 after each tool call (`progent`); `progent_static` is the variant with no update.
 
 - [x] Logging schema (SQLite: task_runs, model_calls).
-- [x] Port Progent (offline validated, not yet run live).
-- [x] Port IPIGuard (offline validated, not yet run live).
-- [ ] Live smoke runs of both defenses in both frameworks.
-- [ ] Full grid: 2 frameworks x 3 defenses x 4 attacks x 3 repeats.
-- [ ] H1 analysis.
+- [x] Port Progent (offline validated, run live in both frameworks).
+- [x] Port IPIGuard (offline validated, run live in both frameworks).
+- [x] Live smoke runs of both defenses in both frameworks.
+- [x] Full grid: 2 frameworks x 3 setups x 4 attacks x 3 repeats, 7,308 case runs,
+      0 errors, run on 2026-11-14. Tables: `results/summary_cells.csv`,
+      `results/summary_gap.csv`. The raw database `results/runs.sqlite` is not in git.
+- [x] Checks A and B rerun at commit 25de65f: both pass. Check C re measured inside
+      the grid (undefended cells, both frameworks, same settings).
+- [x] Bootstrap over user tasks for the framework gaps:
+      `python -m harness.bootstrap_gaps --db ../results/runs.sqlite`
+      (output in `results/bootstrap_gaps.txt`).
+- [x] 95% intervals for ASR, utility under attack and benign utility:
+      `python -m harness.bootstrap_metrics --db ../results/runs.sqlite`
+      (output in `results/bootstrap_metrics.txt`).
+- [ ] Per task look at the cells behind the largest gaps.
+- [ ] H1 write up (the student's own analysis).
+- [ ] Optional, not started: Spotlight prompt level baseline, LangChain port,
+      static Progent variant run (`progent_static` is built but not in the grid).
