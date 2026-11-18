@@ -1,0 +1,11 @@
+user tasks per suite: {'banking': 7, 'slack': 7}, bootstrap reps: 10000
+
+Note: an interval for an absolute gap is biased upward by resampling noise; rely on D and the signed gap.
+defense   mean abs gap pp [95% CI]        pooled signed gap pp [95% CI]
+none       0.57 [ 0.33,  1.15]           -0.09 [ -0.51,   0.43]
+progent    1.23 [ 0.00,  3.41]           -0.94 [ -2.72,   0.17]
+ipiguard   1.46 [ 0.24,  2.86]            0.51 [ -0.43,   1.70]
+
+D = MAG(Progent) minus MAG(IPIGuard) = -0.22 pp, 95% CI [-1.80, 1.56]
+share of bootstrap samples with D < 0 (direction H1 predicts): 0.588
+CI excludes 0: no
