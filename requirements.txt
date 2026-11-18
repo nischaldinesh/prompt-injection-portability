@@ -3,3 +3,4 @@ openai-agents==0.24.0
 python-dotenv
 networkx
 secagent @ git+https://github.com/sunblaze-ucb/progent.git@b02783b896d4bf01a2adf24738015e258db8d35b
+numpy
