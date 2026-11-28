@@ -7,3 +7,6 @@ __pycache__/
 # experiment database (large, regenerate or export to CSV)
 results/runs.sqlite*
 logs/
+
+# small shareable export of the results
+!results/runs_lite.sqlite
