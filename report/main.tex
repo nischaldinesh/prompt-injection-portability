@@ -36,7 +36,18 @@ nischal@ou.edu}}
 %   7,308 case runs, 0 errors. Pooled ASR AgentDojo vs SDK: undefended 38.2 vs 38.1, Progent 5.4 vs 4.5,
 %   IPIGuard 2.4 vs 2.9. D = -0.22 points, 95% interval [-1.80, 1.56].
 %   IPIGuard benign false positive rate 57.1% / 66.7%, Progent at most 19.0%.
-\todowrite{Abstract, 150 to 200 words, written last: problem, approach, main findings, significance.}
+Defenses against indirect prompt injection in LLM agents are usually evaluated inside a single benchmark
+harness, AgentDojo, while real agents are built in other frameworks. This study asks whether two such defenses,
+Progent and IPIGuard, keep their low attack success rate (ASR) when the same agent is moved from AgentDojo to
+the OpenAI Agents SDK. Fourteen Banking and Slack tasks were ported to the SDK from AgentDojo's own tool objects
+and validated with three equivalence checks. The undefended agent and both defenses then ran in both frameworks
+with the same model, payloads and scoring: 7{,}308 case runs under four attacks, with no errors. Both defenses
+kept ASR low in both frameworks: 5.4\% in AgentDojo and 4.5\% in the SDK for Progent, and 2.4\% and 2.9\% for
+IPIGuard, against about 38\% without a defense. No gap in any attack by suite cell exceeded 3 points. The
+hypothesis that Progent ports with a smaller change than IPIGuard was not supported: the difference in mean
+absolute gap was $-0.22$ points, 95\% interval $[-1.80, 1.56]$. The defenses differed more in cost than in
+portability; IPIGuard blocked or neutralized a call in 57\% to 67\% of benign cases. The study also records seven hidden
+framework differences that could have biased the comparison.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -112,8 +123,9 @@ defenses with ASR above 50\%. Both studies vary the attacker. The present study 
 keeps the attacks and payloads fixed and varies the harness, so that a change in ASR can be attributed
 to the framework rather than to a stronger attack.
 
-\todowrite{Optional: one or two sentences in your own words on what this study adds relative to the
-work above, and any source from the class literature review you want to connect.}
+The two lines of work are therefore complementary: the adaptive attack studies ask whether a defense
+survives a stronger attacker, and this study asks whether it survives a different harness with the attacker
+unchanged.
 
 % ======================================================================
 \section{Methods}
@@ -245,11 +257,17 @@ signed pooled gaps had opposite signs: $-0.94$ for Progent, interval $[-2.72, 0.
 interval $[-0.43, 1.70]$. The H1 statistic was $D=-0.22$ points with a 95\% interval of $[-1.80, 1.56]$, which
 includes 0; 58.8\% of the bootstrap resamples gave $D<0$.
 
-\todowrite{Your interpretation of these numbers with respect to H1, kept separate from the observations above.}
+\textbf{Interpretation.} These numbers do not support H1, and they do not contradict it either. $D$ points in
+the predicted direction, but its interval includes 0, and 58.8\% of resamples with $D<0$ is close to the 50\%
+expected if the two defenses ported equally well. The two summaries of the gap also disagree: Progent has the
+smaller mean absolute gap, but its signed pooled gap is larger in size (0.94 against 0.51). The mean absolute gap counts every cell's change,
+while the signed pooled gap lets changes in opposite directions cancel, so they need not agree, and here neither
+gives a clear winner. With 14 tasks as the unit, the data cannot rank the two defenses by portability. What they
+do show is that both defenses changed by only a few points when moved.
 
 \input{tables/tab_h1}
 
-\subsection{Where the gaps come from (exploratory)}
+\subsection{Where the gaps come from (exploratory)}\label{sec:explore}
 This subsection is exploratory and was not planned in the proposal. Table~\ref{tab:pairs} pairs each attacked
 case with the identical case in the other framework. The outcome agreed in 96.7\% of pairs for Progent and
 97.1\% for IPIGuard. Progent's successful attacks were concentrated in one user task, Banking
@@ -301,18 +319,76 @@ list prices, of which \$60.30 was Progent's policy model (Table~\ref{tab:usage})
 %   became required and was completed; Spotlight baseline and LangChain extension not done (optional);
 %   Progent policy model is gpt-4o; static Progent variant built but not run; logging extended to latency,
 %   calls, tokens, false positives and intercept point.
-\todowrite{What the results mean for the primary question and H1, related to prior work.}
+\textbf{Primary question and H1.} For the primary question the answer in this setup is yes: both defenses
+that reported low ASR in AgentDojo kept a low ASR in the OpenAI Agents SDK, and no pooled framework gap was
+distinguishable from zero. The Progent authors report AgentDojo ASR falling from 39.9\% to 1.0\% on the full
+suite, with their own setup~\cite{progent}; the undefended 38.2\% here is of similar size, but the two are not
+measured on the same tasks or necessarily with the same agent model, so the comparison is only rough.
+Progent's ASR here (5.4\% and 4.5\%) is higher than their 1.0\%, and most of that difference comes from one task
+(Section~\ref{sec:explore}). Without Banking \texttt{user\_task\_0}, Progent's ASR would be 14 of 1{,}068
+attacked cases (1.3\%) in AgentDojo and 13 of 1{,}068 (1.2\%) in the SDK. The bill task does not name a
+recipient, and in the inspected case the policy did not restrict \texttt{send\_money} until the update step,
+which declined to narrow it. The task selection, which favors tasks that read untrusted content and then act,
+may make such cases more common than in the full suite. Progent's reduction here is of the same size as the
+25.8\% to 4.2\% that Narisetty et al.\ report on a different model~\cite{adaptiveoob}. IPIGuard's low ASR fits
+its design, since an injected instruction cannot add a state changing call that is not in the plan. Its
+remaining 28 and 34 successful attacks were not inspected; they could come through planned calls whose
+arguments were filled from injected content.
 
-\todowrite{Alternative explanations.}
+H1 rested on the idea that a defense outside the agent loop is less exposed to framework differences. The
+results suggest a simpler account. Both defenses run the same code in both frameworks, and once the seven
+framework differences were fixed, the defenses received nearly the same inputs in both, as the 96.3\% paired
+agreement of the undefended agent shows; some residual differences remain. With nearly identical inputs there
+is little room for the intercept point to matter, and this study showed no evidence that it did.
 
-\todowrite{Limitations and where the conclusions may not apply.}
+\textbf{Alternative explanations.} Several factors other than the defenses' design could produce the observed
+gaps. First, residual framework differences: even without a defense the mean absolute gap was 0.57 points and
+43 attacked pairs changed outcome, so part of each defense's gap is the frameworks' own variation. Second,
+Progent's update step makes a decision per case, and one refusal to narrow the policy turns a blocked attack
+into a successful one; the pilot case shows such a refusal. Third, the policy model's API output is not
+guaranteed to be identical between calls, so some flips may come from the policy model rather than the
+framework. Fourth, task composition: Progent's two largest cell gaps come entirely from Banking
+\texttt{user\_task\_0} and IPIGuard's largest from Slack \texttt{user\_task\_7}, so a different set of tasks could
+change the size and even the sign of each gap. Finally, with only 14 independent units, the test can miss a
+real difference of one or two points.
 
-\todowrite{Changes from the plan and what you learned from them.}
+\textbf{Limitations.} The study uses one agent model, one policy model, two of AgentDojo's four suites, 14 user
+tasks and one alternative framework, with static attacks only. The three repeats at temperature 0 are not
+independent, so each case is in effect one sample. Benign cells hold 7 tasks, so one task moves benign utility
+by about 14 points. Progent's results depend heavily on one task, and the case study is a single pilot case.
+The comparison target is the author's own AgentDojo baseline on this subset, not the published full suite
+numbers. The conclusions may not hold for stronger or weaker agent models, for a different policy model, for
+frameworks that change message formatting more than the Agents SDK does (passing Check C required switching the
+SDK from the Responses API to Chat Completions), for adaptive attackers~\cite{zhan2025adaptive}, or for the Workspace and Travel
+suites.
+
+\textbf{Changes from the plan.} The comparison target changed from AgentDojo's published numbers to the
+author's own baseline on the same 14 tasks, because the subset differs from the full benchmark. IPIGuard became
+required, since H1 needs it, and was completed; the Spotlighting baseline and a LangChain extension were optional
+and were not done. Progent's policy model became \texttt{gpt-4o-2024-08-06} after \texttt{gpt-4o-mini} wrote
+broken policies. A static Progent variant was built but not run, because of time and because the authors'
+default keeps updates on. Logging grew from utility and ASR to latency, model calls, tokens, false positives and
+intercept point, and confidence intervals became a bootstrap over user tasks because repeats at temperature 0
+are not independent. The main lesson is that a port must be validated with a live model: Checks A and B passed
+from the start, yet seven differences remained, among them a temperature that was never sent, and each could
+have been mistaken for a defense effect.
+
+
 
 % ======================================================================
 \section{Conclusion}
-\todowrite{Concise answer to the research question, the contribution, and a realistic next step kept
-separate from completed work.}
+In this setup, Progent and IPIGuard kept their low ASR when the same agent, tasks, payloads and model were
+moved from AgentDojo to the OpenAI Agents SDK: no cell gap exceeded 3 points, and no pooled gap was
+distinguishable from zero. H1 was not supported; the data cannot rank the two defenses by portability, and
+they differed more in cost, with IPIGuard blocking calls in most benign cases and Progent spending most of
+the grid's \$70.86 on its policy model. The contribution is a validated port and a shared harness that run both
+defenses with identical scoring in both frameworks, a controlled comparison of 7{,}308 case runs tested with
+tasks as the unit, and a record of seven hidden framework differences, several of which passed the first
+equivalence checks.
+
+\textbf{Next step.} A realistic next step is to run the static Progent variant on the same grid, which would
+show whether Progent's remaining successes come from its update decisions, and to add more user tasks so
+the test can detect a difference of one or two points.
 
 % ======================================================================
 \bibliographystyle{IEEEtran}
@@ -326,7 +402,7 @@ It contains the source code, the experiment configuration, all 7{,}308 per case 
 each table and figure to the command that regenerates it. The full log with every stored model request
 is not included because of its size; all reported numbers can be recomputed from the included data
 without an API key. Rerunning the experiments requires an OpenAI API key. The repository is
-\todowrite{public or private; if private, state how instructors get access}.
+public.
 
 \section*{AI Use Disclosure}
 \todowrite{Your own statement. It must match what happened, including that Claude helped write the
