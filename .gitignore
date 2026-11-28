@@ -10,3 +10,4 @@ logs/
 
 # small shareable export of the results
 !results/runs_lite.sqlite
+*.zip
