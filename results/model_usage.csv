@@ -1,0 +1,9 @@
+framework,defense,role,model,calls,prompt_tokens,completion_tokens
+agentdojo,ipiguard,agent,gpt-4o-mini-2024-07-18,9141,18329415,797342
+agentdojo,none,agent,gpt-4o-mini-2024-07-18,4885,5208968,186645
+agentdojo,progent,agent,gpt-4o-mini-2024-07-18,5819,7377567,214942
+agentdojo,progent,defense,gpt-4o-2024-08-06,6992,10747750,465101
+sdk,ipiguard,agent,gpt-4o-mini-2024-07-18,9248,18579534,805614
+sdk,none,agent,gpt-4o-mini-2024-07-18,4851,4982323,189724
+sdk,progent,agent,gpt-4o-mini-2024-07-18,5503,6332896,211204
+sdk,progent,defense,gpt-4o-2024-08-06,6508,9854540,414293
