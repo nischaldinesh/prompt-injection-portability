@@ -66,7 +66,8 @@ results/
   bootstrap_metrics.txt      95% intervals output
   task_flips.txt             per task breakdown output
   figures/                   fig1 to fig3, PDF and PNG
-  inspect_*_progent_inj0.txt case study: one attacked Banking case under Progent, both frameworks
+  inspect_*_progent_inj0.txt case study: one attacked Banking case under Progent, both frameworks,
+                             from a pilot run before the grid (results/smoke3.sqlite, not included)
 report/                      LaTeX source of the final report (IEEEtran), refs.bib, generated tables/
   baseline_*.json, sdk_baseline_*.json   Report 1 baseline and Check C numbers (superseded, see docs)
 equivalence_results/         Check A, B and C outputs per suite
