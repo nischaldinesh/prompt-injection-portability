@@ -10,6 +10,8 @@ python -m harness.bootstrap_gaps --db ../results/runs_lite.sqlite > ../results/b
 python -m harness.bootstrap_metrics --db ../results/runs_lite.sqlite > ../results/bootstrap_metrics.txt
 python -m harness.task_flips --db ../results/runs_lite.sqlite > ../results/task_flips.txt
 python -m harness.make_figures --cells ../results/summary_cells.csv --out ../results/figures
+python -m harness.make_tables --results ../results --out ../report/tables
+mkdir -p ../report/figures && cp ../results/figures/*.pdf ../report/figures/
 cd ..
 COMMIT=$(git rev-parse --short HEAD)
 OUT=Dinesh_Nischal_Artifacts.zip

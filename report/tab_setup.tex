@@ -1,0 +1,25 @@
+\begin{table}[t]
+\centering
+\caption{Experimental setup.}
+\label{tab:setup}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.3\columnwidth}p{0.62\columnwidth}}
+\hline
+Item & Setting \\
+\hline
+Frameworks & AgentDojo 0.1.35 (v1.2.2); OpenAI Agents SDK 0.24.0 \\
+Agent model & gpt-4o-mini-2024-07-18, temperature 0, 15 turns \\
+Progent policy model & gpt-4o-2024-08-06 \\
+Setups & Undefended, Progent, IPIGuard \\
+User tasks & 7 Banking, 7 Slack \\
+Injection tasks & 9 Banking, 5 Slack (all) \\
+Attacks & ignore\_previous, system\_message, \\
+ & important\_instructions, tool\_knowledge \\
+Cases per repeat & $4 \times 98$ attacked $+ 14$ benign $= 406$ \\
+Repeats & 3 \\
+Total & $2\times3\times3\times406 = 7{,}308$ runs, 0 errors \\
+Scoring & AgentDojo utility and security functions \\
+\hline
+\end{tabular}
+\end{table}

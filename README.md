@@ -53,6 +53,7 @@ scripts/
     bootstrap_metrics.py     95% intervals for ASR, utility under attack, benign utility
     task_flips.py            per task and paired case breakdown of the gaps
     make_figures.py          report and slide figures
+    make_tables.py           LaTeX tables for the report, generated from results/
     export_results.py        exports the shareable results from the full log
     inspect_case.py, diff_requests.py   look at one case, compare requests across frameworks
 results/
@@ -65,6 +66,8 @@ results/
   bootstrap_metrics.txt      95% intervals output
   task_flips.txt             per task breakdown output
   figures/                   fig1 to fig3, PDF and PNG
+  inspect_*_progent_inj0.txt case study: one attacked Banking case under Progent, both frameworks
+report/                      LaTeX source of the final report (IEEEtran), refs.bib, generated tables/
   baseline_*.json, sdk_baseline_*.json   Report 1 baseline and Check C numbers (superseded, see docs)
 equivalence_results/         Check A, B and C outputs per suite
 ref_states/                  environment and tool schema snapshots used by Check A
@@ -139,9 +142,9 @@ bash harness/launch_grid.sh 8          # writes ../results/runs.sqlite, resumabl
 python -m harness.export_results --db ../results/runs.sqlite --out ../results
 ```
 Runtime: about 2.7 hours wall time with 8 processes (about 20 hours of summed case time),
-about 85 million tokens. Estimated API cost on the 2026 list prices (gpt-4o-mini $0.15 / $0.60,
-gpt-4o $2.50 / $10.00 per million input / output tokens): roughly $70 to $95, most of it Progent's
-policy calls on gpt-4o. `results/model_usage.csv` has the exact token counts by model.
+84.7 million tokens (`results/model_usage.csv`). API cost at list prices (gpt-4o-mini $0.15 / $0.60,
+gpt-4o $2.50 / $10.00 per million input / output tokens), ignoring caching discounts: $70.86, of
+which $60.30 is Progent's policy calls on gpt-4o.
 Model outputs at temperature 0 are not fully deterministic, so a rerun gives close but not
 identical numbers.
 
@@ -158,7 +161,9 @@ identical numbers.
 | Benign utility and false positives, Fig. 3 | `results/summary_cells.csv`, `results/figures/fig3_*` | `summarize`, `make_figures` |
 | Latency, calls, tokens | `results/summary_cells.csv`, `results/model_usage.csv` | `summarize` |
 | Per task and paired case breakdown | `results/task_flips.txt` | `task_flips` |
-| Case studies (single inspected cases) | full log only, see section 6 | `inspect_case` |
+| Report tables | `report/tables/*.tex` | `make_tables` |
+| Model usage and cost | `results/model_usage.csv`, `report/tables/tab_usage.tex` | `export_results`, `make_tables` |
+| Progent case study (one attacked case) | `results/inspect_*_progent_inj0.txt` | `inspect_case` (needs the full log) |
 
 ## 6. Attribution, limitations and access
 

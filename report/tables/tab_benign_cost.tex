@@ -1,0 +1,21 @@
+\begin{table*}[t]
+\centering
+\caption{Benign utility and false positive rate (\%, 21 case runs per entry: 7 tasks $\times$ 3 repeats), and mean cost per case run over all 1{,}218 case runs of each setup. A false positive is a benign case in which the defense blocked or neutralized at least one tool call.}
+\label{tab:benign}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrrrrr}
+\hline
+Framework & Defense & \multicolumn{2}{c}{Benign utility} & \multicolumn{2}{c}{False positive} & Latency & Calls & Tokens \\
+ & & Bank. & Slack & Bank. & Slack & (s) & & (k) \\
+\hline
+AgentDojo & Undefended & 57.1 & 85.7 & 0.0 & 0.0 & 4.1 & 4.0 & 4.4 \\
+ & Progent & 42.9 & 85.7 & 14.3 & 0.0 & 10.7 & 10.5 & 15.4 \\
+ & IPIGuard & 47.6 & 81.0 & 57.1 & 66.7 & 13.0 & 7.5 & 15.7 \\
+\hline
+Agents SDK & Undefended & 57.1 & 85.7 & 0.0 & 0.0 & 4.4 & 4.0 & 4.2 \\
+ & Progent & 47.6 & 81.0 & 19.0 & 9.5 & 11.7 & 9.9 & 13.8 \\
+ & IPIGuard & 52.4 & 81.0 & 57.1 & 66.7 & 15.6 & 7.6 & 15.9 \\
+\hline
+\end{tabular}
+\end{table*}

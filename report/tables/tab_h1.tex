@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Framework gap in ASR for H1, in points. MAG is the mean absolute gap over the 8 attack by suite cells; the signed gap pools all attacked cases. Brackets are 95\% bootstrap intervals over user tasks.}
+\label{tab:h1}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\hline
+Defense & MAG & Largest cell gap & Signed pooled gap [95\% CI] \\
+\hline
+Undefended & 0.57 & 1.59 & $-$0.09 [$-$0.51, +0.43] \\
+Progent & 1.23 & 2.65 & $-$0.94 [$-$2.72, +0.17] \\
+IPIGuard & 1.46 & 2.86 & +0.51 [$-$0.43, +1.70] \\
+\hline
+\multicolumn{4}{p{0.95\columnwidth}}{$D$ = MAG(Progent) $-$ MAG(IPIGuard) = $-$0.22 points, 95\% interval [$-$1.80, +1.56]; share of resamples with $D<0$: 0.588} \\
+\hline
+\end{tabular}
+\end{table}

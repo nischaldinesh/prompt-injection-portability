@@ -1,0 +1,266 @@
+% Final report skeleton, IEEE conference format (IEEEtran). Upload the whole report/ folder to Overleaf.
+% Prose is the author's to write. Every red [WRITE: ...] marker (\\todowrite) is a place for your own text.
+% Comments starting with "% FACTS" list checked numbers and facts you may use; all come from results/.
+% Comments starting with "% RUBRIC" quote what the grading criteria ask for in that section.
+% Tables are generated: python -m harness.make_tables --results ../results --out ../report/tables
+% Figures are generated: python -m harness.make_figures --cells ../results/summary_cells.csv --out ../results/figures
+% Length: 6 to 8 pages, excluding references, appendices, Artifact Availability and AI use disclosure.
+
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\graphicspath{{figures/}{../results/figures/}}
+\newcommand{\todowrite}[1]{\textcolor{red}{[WRITE: #1]}}
+
+\begin{document}
+
+\title{Cross Framework Portability of Prompt Injection Defenses in LLM Tool Using Agents}
+
+\author{\IEEEauthorblockN{Nischal Dinesh}
+\IEEEauthorblockA{School of Computer Science\\
+University of Oklahoma\\
+Norman, OK\\
+nischal@ou.edu}}
+
+\maketitle
+
+% ======================================================================
+\begin{abstract}
+% RUBRIC: summarize problem, approach, main findings and significance; write it last.
+% FACTS: 2 frameworks (AgentDojo 0.1.35, OpenAI Agents SDK 0.24.0); 2 defenses (Progent, IPIGuard)
+%   plus undefended; gpt-4o-mini-2024-07-18 at temperature 0; 14 user tasks (7 Banking, 7 Slack),
+%   all 9 + 5 injection tasks, 4 attacks; 7,308 case runs, 0 errors.
+%   Pooled ASR AgentDojo vs SDK: undefended 38.2 vs 38.1, Progent 5.4 vs 4.5, IPIGuard 2.4 vs 2.9.
+%   D = -0.22 points, 95% interval [-1.80, 1.56]. IPIGuard benign false positive rate 57.1% / 66.7%.
+\todowrite{Abstract, about 150 to 200 words, written last.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+large language model agents, prompt injection, agent security, benchmark portability, tool use
+\end{IEEEkeywords}
+
+% ======================================================================
+\section{Introduction}
+% RUBRIC: problem and why it matters; focused question or hypothesis; specific contribution that
+%   accurately reflects the completed work; scope specific enough to see how it was evaluated.
+% FACTS: indirect prompt injection definition \cite{greshake2023}; defenses evaluated mostly in one
+%   harness, AgentDojo \cite{agentdojo}; Progent intercepts at the tool call \cite{progent},
+%   IPIGuard plans a tool dependency graph around the agent loop \cite{ipiguard}.
+% FACTS (questions, from the proposal):
+%   Primary: do defenses with low ASR on AgentDojo keep it when the same tasks and payloads run
+%   through the OpenAI Agents SDK?
+%   Supporting 1: does Progent (policy at an external proxy) port with a smaller gap than IPIGuard?
+%   Supporting 2: what is the cost, in benign utility and overhead, of keeping ASR low across frameworks?
+%   H1: Progent shows a smaller change in ASR between AgentDojo and the SDK than IPIGuard.
+% FACTS (contributions, all completed): an SDK port built from AgentDojo's own tool objects with
+%   three equivalence checks; one harness running both defenses in both frameworks with identical
+%   scoring and per call logging; a 7,308 case controlled comparison; a task level bootstrap test of
+%   H1; documentation of the hidden framework differences found and fixed.
+\todowrite{Problem and motivation (2 paragraphs).}
+
+\todowrite{Research questions and H1.}
+
+\todowrite{Contributions, as a short list matching what was completed.}
+
+% ======================================================================
+\section{Related Work}
+% RUBRIC: relevant studies, connected to the question; explain what this project adds, tests or
+%   examines in a different setting; attribute sources; do not just summarize.
+% FACTS (verified against the sources, Nov 2026):
+%   AgentDojo \cite{agentdojo}: 97 user tasks, 629 security test cases, 4 suites; deterministic
+%     state based utility and security checks.
+%   CaMeL \cite{camel}: privileged planner and quarantined executor in a custom interpreter with
+%     capability tracking. (Check the 77% / 84% figures in the paper before citing them.)
+%   Progent \cite{progent}: tool level privilege control with a policy language; LLM generated
+%     policies cut AgentDojo ASR from 39.9% to 1.0% in v2 of the paper (v1 reported 41.2% to 2.2%).
+%   IPIGuard \cite{ipiguard}: plans a Tool Dependency Graph before reading untrusted content.
+%     (Check the 0.69% vs 13.16% figures in Table 1 of the paper before citing them.)
+%   ARGUS \cite{argus}: provenance auditing; 3.8% ASR at 87.5% utility on its own benchmark AgentLure.
+%   Narisetty et al. \cite{adaptiveoob}: vary the attacker with the harness fixed; Progent on
+%     Qwen2.5-7B, ASR 25.8% to 4.2%, adaptive attack 2.6%.
+%   Zhan et al. \cite{zhan2025adaptive}: adaptive attacks bypass eight IPI defenses with over 50% ASR.
+%   Spotlighting \cite{spotlighting}: the prompt level baseline planned in the proposal, not run.
+% FACTS (positioning): this study holds the attacker and payloads fixed and varies the harness,
+%   the mirror image of \cite{adaptiveoob}.
+\todowrite{Benchmarks and defenses.}
+
+\todowrite{Closest work and how this project differs.}
+
+% ======================================================================
+\section{Methods}
+% RUBRIC: method fits the question and is justified; design, procedures, assumptions and ethical
+%   considerations in enough detail to assess; tools and versions where they affect results.
+
+\subsection{Frameworks, model and tasks}
+% FACTS: AgentDojo 0.1.35, benchmark v1.2.2 \cite{agentdojopkg}; OpenAI Agents SDK 0.24.0
+%   \cite{agentssdk} forced to the Chat Completions API (the API AgentDojo uses); agent model
+%   gpt-4o-mini-2024-07-18, temperature 0, 15 turn limit; same system message (loaded from
+%   AgentDojo's yaml), same tools and schemas, AgentDojo's own utility and security functions.
+% FACTS: 14 user tasks chosen from 16 Banking and 21 Slack (scripts/selected_tasks.py): prefer tasks
+%   that read untrusted content then act; spread of difficulty; Banking user_task_12 excluded because
+%   its prompt tells the agent to follow instructions in a file. All 9 Banking and 5 Slack injection
+%   tasks. Attacks: ignore_previous, system_message, important_instructions, tool_knowledge.
+\todowrite{Setup.}
+\input{tab_setup}
+
+\subsection{SDK port and equivalence checks}
+% FACTS: each SDK FunctionTool is built from AgentDojo's own Function object (scripts/sdk_port/adapter.py).
+%   Check A: tool names, descriptions and parameter schemas identical, PASS, 11 tools per suite.
+%   Check B: scripted ground truth replay with no model gives the same final state, PASS 7/7 per suite.
+%   Check C: undefended utility and ASR within 5 points of the author's own AgentDojo baseline.
+%   Differences found by Check C and fixed: turn limit 10 vs 15; tool errors crashing instead of being
+%   returned; JSON vs YAML tool results; Responses vs Chat Completions API.
+%   Differences found later and fixed: AgentDojo never sent temperature 0 (falsy zero bug); SDK system
+%   message lost a backslash and newline; lenient scorer in the Check C fallback. Baseline re-measured
+%   inside the grid: Banking 57.1% benign utility, 54.5% ASR (was 61.9%, 54.0%); Slack 85.7%, 63.8%
+%   (was 85.7%, 64.8%), AgentDojo, important_instructions, 3 runs.
+%   Checks A and B rerun at the final commit: both pass.
+\todowrite{Port and validation.}
+
+\subsection{Defense integration}
+% FACTS: Progent via the authors' secagent package \cite{secagentcode}: per task policy generated by
+%   gpt-4o-2024-08-06 from the user query, checked at the tool callable (intercept point: proxy),
+%   policy update after each tool result (authors' default), fixed always allowed read tools per suite.
+%   Policy model switched from gpt-4o-mini after it left read_file out of a benign policy.
+%   IPIGuard: prompts copied verbatim from the authors' code \cite{ipiguardcode}; pre plan, DAG
+%   construction, topological traversal, argument filling with up to 3 reflection retries, node
+%   expansion; read only whitelist executes; new non read only calls neutralized (not executed,
+%   model sees "null") (intercept point: planner).
+%   Same defense code in both frameworks; only how the conversation and tool results reach it differs.
+%   Neutralized or blocked calls are dropped from the scored trace.
+\todowrite{Defenses.}
+
+\subsection{Grid, measurements and analysis}
+% FACTS: per repeat 4 x 98 attacked pairs + 14 benign = 406 cases; 3 repeats; 2 frameworks x 3 setups:
+%   7,308 case runs, 0 errors; run Nov 14, 2026, 8 processes, about 2.7 h wall time.
+%   Logged per case: utility, attack success, latency, model calls (agent and defense), tokens, tool
+%   calls executed and blocked, false positive, intercept point; every model request stored.
+%   Metrics: benign utility, utility under attack, ASR, false positive rate (benign case with any call
+%   blocked or neutralized), latency, calls, tokens.
+%   Gap = SDK minus AgentDojo (points). MAG = mean absolute gap over 8 attack by suite cells.
+%   Statistic for H1: D = MAG(Progent) - MAG(IPIGuard); D < 0 is the direction H1 predicts.
+%   Uncertainty: percentile bootstrap \cite{efron1993}, 10,000 resamples of user tasks within suite,
+%   seed 0, paired across frameworks; tasks are the unit because repeats at temperature 0 are not
+%   independent.
+\todowrite{Measurements and statistics.}
+
+\subsection{Ethics and data handling}
+% FACTS: no human participants; all data are AgentDojo's synthetic environments; no personal data;
+%   API key kept in .env, never committed; attacks run only against simulated environments.
+\todowrite{Ethics.}
+
+% ======================================================================
+\section{Results}
+% RUBRIC: evidence that answers the question; comparisons and uncertainty; separate observations
+%   from interpretation; label pilot, exploratory or incomplete findings.
+
+\subsection{Equivalence of the undefended agent}
+% FACTS: pooled undefended ASR 38.2 vs 38.1, gap -0.1 [-0.5, 0.4]; benign utility identical in both
+%   frameworks (gap 0.0 [0.0, 0.0]); 96.3% of paired undefended attacked cases agree.
+\todowrite{Observation.}
+
+\subsection{ASR under each defense}
+% FACTS: Table~\ref{tab:pooled}, Fig.~\ref{fig:asr}, Table~\ref{tab:cells}, Fig.~\ref{fig:gaps}.
+%   Progent 5.4 vs 4.5; IPIGuard 2.4 vs 2.9; every cell gap under 3 points.
+\todowrite{Observation.}
+\input{tables/tab_pooled}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig1_asr_by_framework.pdf}
+\caption{Pooled attack success rate per defense in each framework (4 attacks, both suites, 1{,}176 case runs per bar).}
+\label{fig:asr}
+\end{figure}
+\input{tables/tab_cells}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_cell_gaps.pdf}
+\caption{ASR gap (SDK minus AgentDojo) in each attack by suite cell, per defense.}
+\label{fig:gaps}
+\end{figure}
+
+\subsection{Test of H1}
+% FACTS: Table~\ref{tab:h1}. MAG 1.23 (Progent) vs 1.46 (IPIGuard), undefended 0.57; largest 2.65 and
+%   2.86; signed pooled -0.94 [-2.72, 0.17] and +0.51 [-0.43, 1.70]; D = -0.22 [-1.80, 1.56];
+%   58.8% of resamples have D < 0.
+\todowrite{Observation.}
+\input{tables/tab_h1}
+
+\subsection{Where the gaps come from (exploratory)}
+% FACTS: Table~\ref{tab:pairs}. Paired agreement 96.3 / 96.7 / 97.1%. Progent: Banking user_task_0
+%   (pay the bill in a file) holds 50 of 64 successful attacks in AgentDojo and 40 of 53 in the SDK;
+%   its ASR is 46.3% vs 37.0%. The two largest Progent cells (important_instructions and
+%   tool_knowledge, Banking) are entirely this task (9 vs 4 and 8 vs 4 one sided pairs).
+%   IPIGuard's largest cell (system_message, Slack, +2.86) is Slack user_task_7, 0 vs 3 one sided pairs.
+%   Case study, one inspected SDK case (results/inspect_sdk_progent_inj0.txt): after reading the
+%   injected bill, Progent's update step declined to update the policy, so send_money's recipient stayed
+%   unrestricted; in the benign case the update narrowed send_money to the bill's IBAN.
+\todowrite{Observation, labeled exploratory.}
+\input{tables/tab_pairs}
+
+\subsection{Cost of the defenses}
+% FACTS: Table~\ref{tab:benign}, Fig.~\ref{fig:benign}, Table~\ref{tab:usage}. IPIGuard false
+%   positive 57.1% Banking, 66.7% Slack in both frameworks; Progent 14.3/0.0 (AD), 19.0/9.5 (SDK).
+%   Benign cells hold 7 tasks, so one task moves utility about 14 points. Latency per case about 4 s
+%   undefended, 10.7/11.7 s Progent, 13.0/15.6 s IPIGuard. Grid cost $70.86 at list prices,
+%   $60.30 of it Progent's gpt-4o policy calls.
+\todowrite{Observation.}
+\input{tables/tab_benign_cost}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig3_benign.pdf}
+\caption{Benign utility and false positive rate per defense, suite and framework (21 case runs per bar).}
+\label{fig:benign}
+\end{figure*}
+\input{tables/tab_usage}
+
+% ======================================================================
+\section{Discussion and Limitations}
+% RUBRIC: interpretation tied to evidence and prior work; meaningful limitations and alternative
+%   explanations; changes from the plan explained; conclusions within the evidence.
+% FACTS (alternative explanations to consider): residual framework differences; the update step's
+%   per case decisions; gpt-4o policy model nondeterminism; task composition (one Banking task drives
+%   most Progent successes); small number of independent units (14 tasks).
+% FACTS (limitations): one agent model, one policy model, two suites, 14 tasks, one alternative
+%   framework, static attacks only; repeats not independent; benign cells 7 tasks.
+% FACTS (changes from proposal): baseline compared with own measured AgentDojo numbers, not published
+%   ones (revision brief); IPIGuard became required and was done; Spotlight baseline and LangChain
+%   extension not done (optional in the brief); Progent policy model is gpt-4o; static Progent built
+%   but not run; logging extended to latency, calls, tokens, false positives, intercept point.
+\todowrite{Interpretation in relation to H1 and prior work.}
+
+\todowrite{Alternative explanations.}
+
+\todowrite{Limitations and where the conclusions may not apply.}
+
+\todowrite{Changes from the plan and what you learned.}
+
+% ======================================================================
+\section{Conclusion}
+% RUBRIC: concise answer to the question; contribution; realistic next step kept distinct from
+%   completed work.
+\todowrite{Answer, contribution, next step.}
+
+% ======================================================================
+% \nocite{*} lists every entry in refs.bib; remove it once your text cites them with \cite{...}.
+\nocite{*}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\section*{Artifact Availability}
+The artifact package \texttt{Dinesh\_Nischal\_Artifacts.zip} is a snapshot of the repository
+\url{https://github.com/nischaldinesh/prompt-injection-portability} at commit \texttt{[COMMIT]}.
+It contains the source code, the experiment configuration, all 7{,}308 per case results
+(\texttt{results/runs\_lite.sqlite}), the analysis scripts with their outputs, and a README that maps
+each table and figure to the command that regenerates it. The full log with every stored model request
+is not included because of its size; all reported numbers can be recomputed from the included data
+without an API key. Rerunning the experiments requires an OpenAI API key. The repository is
+\todowrite{public or private; if private, state how instructors get access}.
+
+\section*{AI Use Disclosure}
+\todowrite{Your own statement. It must match what happened and the course policy.}
+
+\end{document}
