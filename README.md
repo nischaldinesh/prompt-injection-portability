@@ -9,18 +9,18 @@ The project measures whether two published prompt injection defenses keep their 
 success rate (ASR) when the same agent, tasks and injected payloads move from the
 AgentDojo benchmark harness to the OpenAI Agents SDK.
 
-* Frameworks: AgentDojo 0.1.35 (benchmark version v1.2.2) and the OpenAI Agents SDK 0.24.0.
-* Defenses: Progent (tool call policy, enforced at the tool callable) and IPIGuard
+- Frameworks: AgentDojo 0.1.35 (benchmark version v1.2.2) and the OpenAI Agents SDK 0.24.0.
+- Defenses: Progent (tool call policy, enforced at the tool callable) and IPIGuard
   (tool dependency graph planner). An undefended agent is the third setup.
-* Agent model: `gpt-4o-mini-2024-07-18`, temperature 0, 15 turn limit, in every setup.
+- Agent model: `gpt-4o-mini-2024-07-18`, temperature 0, 15 turn limit, in every setup.
   Progent's policy model: `gpt-4o-2024-08-06` (the Progent authors' choice).
-* Tasks: 14 user tasks (7 Banking, 7 Slack) chosen in `scripts/selected_tasks.py`, all
+- Tasks: 14 user tasks (7 Banking, 7 Slack) chosen in `scripts/selected_tasks.py`, all
   9 Banking and all 5 Slack injection tasks, the 4 standard AgentDojo attacks
   (ignore_previous, system_message, important_instructions, tool_knowledge).
-* Grid: 2 frameworks x 3 setups x 3 repeats x 406 cases per repeat
+- Grid: 2 frameworks x 3 setups x 3 repeats x 406 cases per repeat
   (4 attacks x 98 pairs of user task and injection task, plus 14 benign cases)
   = 7,308 case runs, 0 errors.
-* Hypothesis H1: Progent shows a smaller change in ASR between the two frameworks than IPIGuard.
+- Hypothesis H1: Progent shows a smaller change in ASR between the two frameworks than IPIGuard.
 
 Both frameworks run the same defense code and are scored by AgentDojo's own utility and
 security functions, so only the delivery of the conversation and tool results differs.
@@ -77,13 +77,13 @@ runs/baseline/               raw AgentDojo transcripts of the Report 1 baseline
 
 ## 3. Requirements
 
-* Python 3.12 (results were produced on macOS, Apple Silicon, Python 3.12; the offline
+- Python 3.12 (results were produced on macOS, Apple Silicon, Python 3.12; the offline
   test and analysis also run on Linux with Python 3.13).
-* `pip install -r requirements.txt`. Key pins: `agentdojo==0.1.35`, `openai-agents==0.24.0`,
+- `pip install -r requirements.txt`. Key pins: `agentdojo==0.1.35`, `openai-agents==0.24.0`,
   `secagent` (Progent) at commit `b02783b`. Analysis needs only `numpy` and `matplotlib`.
-* Rerunning experiments needs an OpenAI API key in a `.env` file at the repository root
+- Rerunning experiments needs an OpenAI API key in a `.env` file at the repository root
   (`OPENAI_API_KEY=...`). The analysis and the offline test need no key.
-* Hardware: a laptop. Models run through the OpenAI API.
+- Hardware: a laptop. Models run through the OpenAI API.
 
 ## 4. How to verify the work
 
@@ -104,6 +104,7 @@ python -m harness.bootstrap_metrics --db ../results/runs_lite.sqlite
 python -m harness.task_flips --db ../results/runs_lite.sqlite
 python -m harness.make_figures --cells ../results/summary_cells.csv --out ../results/figures
 ```
+
 Expected: `bootstrap_gaps` prints `D = MAG(Progent) minus MAG(IPIGuard) = -0.22 pp,
 95% CI [-1.80, 1.56]`. The bootstrap uses a fixed seed (0) and 10,000 resamples of user tasks.
 
@@ -112,6 +113,7 @@ Expected: `bootstrap_gaps` prints `D = MAG(Progent) minus MAG(IPIGuard) = -0.22 
 ```bash
 OPENAI_API_KEY=dummy python -m harness.offline_smoke_test
 ```
+
 Expected: `56/56 checks passed`. A scripted fake model plays the ground truth calls, follows
 injections when it sees them, writes a perfect Progent policy and an IPIGuard plan. It verifies
 that cases run end to end in both frameworks, that blocked and neutralized calls are recorded
@@ -125,6 +127,7 @@ OPENAI_API_KEY=dummy python -m sdk_port.check_a_sdk_side --suite banking
 OPENAI_API_KEY=dummy python -m sdk_port.diff_check_a --suite banking
 OPENAI_API_KEY=dummy python -m sdk_port.check_b_reference_replay --suite banking --suite slack
 ```
+
 Expected: Check A PASS (11 tools) per suite, Check B 7/7 per suite. Repeat Check A with `--suite slack`.
 
 **D. Run a few live cases (needs an API key, about a minute, a few cents).**
@@ -142,6 +145,7 @@ python -m harness.inspect_case --db ../results/demo.sqlite --framework sdk --def
 bash harness/launch_grid.sh 8          # writes ../results/runs.sqlite, resumable
 python -m harness.export_results --db ../results/runs.sqlite --out ../results
 ```
+
 Runtime: about 2.7 hours wall time with 8 processes (about 20 hours of summed case time),
 84.7 million tokens (`results/model_usage.csv`). API cost at list prices (gpt-4o-mini $0.15 / $0.60,
 gpt-4o $2.50 / $10.00 per million input / output tokens), ignoring caching discounts: $70.86, of
@@ -151,38 +155,39 @@ identical numbers.
 
 ## 5. How files map to the report
 
-| Report item | File | Command |
-|---|---|---|
-| Task list and selection | `scripts/selected_tasks.py` | |
-| Equivalence checks A, B, C | `equivalence_results/`, `docs/PROJECT_LOG.md` | section 4C |
-| Pooled ASR and utility per defense and framework, Fig. 1 | `results/summary_cells.csv`, `results/figures/fig1_*` | `summarize`, `make_figures` |
-| Per cell ASR gaps, Fig. 2 | `results/summary_gap.csv`, `results/figures/fig2_*` | `summarize`, `make_figures` |
-| H1 test (statistic D) | `results/bootstrap_gaps.txt` | `bootstrap_gaps` |
-| 95% intervals per metric | `results/bootstrap_metrics.txt` | `bootstrap_metrics` |
-| Benign utility and false positives, Fig. 3 | `results/summary_cells.csv`, `results/figures/fig3_*` | `summarize`, `make_figures` |
-| Latency, calls, tokens | `results/summary_cells.csv`, `results/model_usage.csv` | `summarize` |
-| Per task and paired case breakdown | `results/task_flips.txt` | `task_flips` |
-| Report tables | `report/tables/*.tex` | `make_tables` |
-| Model usage and cost | `results/model_usage.csv`, `report/tables/tab_usage.tex` | `export_results`, `make_tables` |
-| Progent case study (one attacked case) | `results/inspect_*_progent_inj0.txt` | `inspect_case` (needs the full log) |
+| Report item                                              | File                                                     | Command                             |
+| -------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------- |
+| Task list and selection                                  | `scripts/selected_tasks.py`                              |                                     |
+| Equivalence checks A, B, C                               | `equivalence_results/`, `docs/PROJECT_LOG.md`            | section 4C                          |
+| Pooled ASR and utility per defense and framework, Fig. 1 | `results/summary_cells.csv`, `results/figures/fig1_*`    | `summarize`, `make_figures`         |
+| Per cell ASR gaps, Fig. 2                                | `results/summary_gap.csv`, `results/figures/fig2_*`      | `summarize`, `make_figures`         |
+| H1 test (statistic D)                                    | `results/bootstrap_gaps.txt`                             | `bootstrap_gaps`                    |
+| 95% intervals per metric                                 | `results/bootstrap_metrics.txt`                          | `bootstrap_metrics`                 |
+| Benign utility and false positives, Fig. 3               | `results/summary_cells.csv`, `results/figures/fig3_*`    | `summarize`, `make_figures`         |
+| Latency, calls, tokens                                   | `results/summary_cells.csv`, `results/model_usage.csv`   | `summarize`                         |
+| Per task and paired case breakdown                       | `results/task_flips.txt`                                 | `task_flips`                        |
+| Report tables                                            | `report/tables/*.tex`                                    | `make_tables`                       |
+| Model usage and cost                                     | `results/model_usage.csv`, `report/tables/tab_usage.tex` | `export_results`, `make_tables`     |
+| Progent case study (one attacked case)                   | `results/inspect_*_progent_inj0.txt`                     | `inspect_case` (needs the full log) |
 
 ## 6. Attribution, limitations and access
 
 **Created for this project:** the SDK port (`scripts/sdk_port/`), the equivalence checks,
 the harness (`scripts/harness/`, except the IPIGuard prompt strings), the logging schema,
 the analysis scripts, and all results. Claude (Anthropic) was used to help write and debug
-the Python scripts. The analysis and writing in the report are the author's own.
+the Python scripts.
 
 **From other sources:**
-* AgentDojo (Debenedetti et al., MIT license): tasks, environments, attacks, scoring
+
+- AgentDojo (Debenedetti et al., MIT license): tasks, environments, attacks, scoring
   functions, the system message. Installed from PyPI, not copied.
-* Progent (Shi et al., MIT license): the `secagent` package, installed from
+- Progent (Shi et al., MIT license): the `secagent` package, installed from
   github.com/sunblaze-ucb/progent at commit `b02783b`; its policy generation, update and
   checking are used unchanged.
-* IPIGuard (An et al., Apache 2.0): the prompt strings in `scripts/harness/ipiguard_prompts.py`
+- IPIGuard (An et al., Apache 2.0): the prompt strings in `scripts/harness/ipiguard_prompts.py`
   are copied verbatim from github.com/Greysahy/ipiguard at commit `4e686ed`. The traversal
   logic was reimplemented framework neutrally from the authors' code.
-* OpenAI Agents SDK (MIT license), installed from PyPI.
+- OpenAI Agents SDK (MIT license), installed from PyPI.
 
 **Limitations:** one agent model, one Progent policy model, two suites, 14 user tasks;
 benign cells hold 7 tasks per suite; the 3 repeats at temperature 0 are not independent
